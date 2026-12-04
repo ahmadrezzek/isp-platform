@@ -26,6 +26,7 @@ model Tenant {
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
   memberships Membership[]
+  roles       Role[]
   auditLogs   AuditLog[]
 
   @@map("tenants")
@@ -70,6 +71,7 @@ model Role {
   name        String           @db.VarChar(120)
   description String?          @db.VarChar(500)
   isSystem    Boolean          @default(false) @map("is_system")
+  tenant      Tenant?          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   permissions RolePermission[]
   memberships MembershipRole[]
 
