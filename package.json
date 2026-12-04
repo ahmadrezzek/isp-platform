@@ -9,6 +9,9 @@
     "dev:web": "npm run dev --workspace @isp/web",
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:generate": "npm run db:generate --workspace @isp/api",
+    "db:migrate:dev": "npm run db:migrate:dev --workspace @isp/api",
+    "db:studio": "npm run db:studio --workspace @isp/api"
   }
 }
