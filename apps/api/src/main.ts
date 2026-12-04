@@ -1,20 +1,5 @@
-import { Controller, Get, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-
-@Controller()
-class HealthController {
-  @Get('/health')
-  health() {
-    return {
-      status: 'ok',
-      service: 'isp-platform-api',
-      timestamp: new Date().toISOString(),
-    };
-  }
-}
-
-@Module({ controllers: [HealthController] })
-class AppModule {}
+import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
