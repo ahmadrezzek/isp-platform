@@ -18,16 +18,35 @@ enum AuditOutcome {
   FAILURE
 }
 
+enum SubscriberStatus {
+  PROSPECT
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELLED
+}
+
 model Tenant {
-  id          String       @id @default(uuid()) @db.Uuid
-  name        String       @db.VarChar(160)
-  slug        String       @unique @db.VarChar(80)
-  isActive    Boolean      @default(true) @map("is_active")
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
-  memberships Membership[]
-  roles       Role[]
-  auditLogs   AuditLog[]
+  id               String            @id @default(uuid()) @db.Uuid
+  name             String            @db.VarChar(160)
+  slug             String            @unique @db.VarChar(80)
+  isActive         Boolean           @default(true) @map("is_active")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  memberships      Membership[]
+  roles            Role[]
+  subscribers      Subscriber[]
+  serviceLocations ServiceLocation[]
+  plans            Plan[]
+  subscriptions    Subscription[]
+  auditLogs        AuditLog[]
 
   @@map("tenants")
 }
@@ -107,6 +126,97 @@ model MembershipRole {
 
   @@id([membershipId, roleId])
   @@map("membership_roles")
+}
+
+model Subscriber {
+  id               String            @id @default(uuid()) @db.Uuid
+  tenantId         String            @map("tenant_id") @db.Uuid
+  customerNumber   String            @map("customer_number") @db.VarChar(40)
+  fullName         String            @map("full_name") @db.VarChar(180)
+  phone            String            @db.VarChar(32)
+  email            String?           @db.VarChar(254)
+  status           SubscriberStatus  @default(PROSPECT)
+  notes            String?           @db.VarChar(2000)
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  serviceLocations ServiceLocation[]
+  subscriptions    Subscription[]
+
+  @@unique([tenantId, customerNumber])
+  @@unique([tenantId, id])
+  @@index([tenantId, phone])
+  @@index([tenantId, fullName])
+  @@index([tenantId, status])
+  @@map("subscribers")
+}
+
+model ServiceLocation {
+  id           String         @id @default(uuid()) @db.Uuid
+  tenantId     String         @map("tenant_id") @db.Uuid
+  subscriberId String         @map("subscriber_id") @db.Uuid
+  label        String         @db.VarChar(100)
+  addressLine  String         @map("address_line") @db.VarChar(500)
+  city         String         @db.VarChar(100)
+  area         String?        @db.VarChar(100)
+  latitude     Decimal?       @db.Decimal(9, 6)
+  longitude    Decimal?       @db.Decimal(9, 6)
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  subscriber   Subscriber     @relation(fields: [tenantId, subscriberId], references: [tenantId, id], onDelete: Restrict)
+  subscriptions Subscription[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, subscriberId])
+  @@map("service_locations")
+}
+
+model Plan {
+  id             String         @id @default(uuid()) @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  code           String         @db.VarChar(40)
+  name           String         @db.VarChar(120)
+  description    String?        @db.VarChar(500)
+  downloadKbps   Int            @map("download_kbps")
+  uploadKbps     Int            @map("upload_kbps")
+  priceMinor     BigInt         @map("price_minor")
+  currency       String         @default("USD") @db.Char(3)
+  billingPeriod  String         @default("MONTHLY") @map("billing_period") @db.VarChar(20)
+  isActive       Boolean        @default(true) @map("is_active")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  subscriptions  Subscription[]
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, id])
+  @@index([tenantId, isActive])
+  @@map("plans")
+}
+
+model Subscription {
+  id                String             @id @default(uuid()) @db.Uuid
+  tenantId          String             @map("tenant_id") @db.Uuid
+  subscriberId      String             @map("subscriber_id") @db.Uuid
+  planId            String             @map("plan_id") @db.Uuid
+  serviceLocationId String             @map("service_location_id") @db.Uuid
+  status            SubscriptionStatus @default(PENDING)
+  startedAt         DateTime?           @map("started_at")
+  expiresAt         DateTime?           @map("expires_at")
+  billingDay        Int                @default(1) @map("billing_day")
+  nextBillingAt     DateTime?           @map("next_billing_at")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  subscriber        Subscriber         @relation(fields: [tenantId, subscriberId], references: [tenantId, id], onDelete: Restrict)
+  plan              Plan               @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict)
+  serviceLocation   ServiceLocation    @relation(fields: [tenantId, serviceLocationId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, status])
+  @@index([tenantId, subscriberId])
+  @@index([tenantId, nextBillingAt])
+  @@map("subscriptions")
 }
 
 model AuditLog {
